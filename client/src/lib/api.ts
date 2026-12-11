@@ -1,4 +1,13 @@
-const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
-export const token = () => localStorage.getItem('token') || '';
-export async function api(path: string, opts: any = {}) { const r = await fetch(API + path, { ...opts, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token()}`, ...(opts.headers || {}) } }); if (!r.ok) throw new Error((await r.json()).error || 'Request failed'); return r.json(); }
-export async function uploadFile(f: File) { const fd = new FormData(); fd.append('file', f); const r = await fetch(API + '/api/documents/upload', { method: 'POST', headers: { Authorization: `Bearer ${token()}` }, body: fd }); if (!r.ok) throw new Error((await r.json()).error || 'Upload failed'); return r.json(); }
+export const API_URL = "https://virallens-chat-docs-1.onrender.com";
+export async function api(path: string, options: any = {}) {
+  const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
+  const res = await fetch(`${API_URL}${path}`, {
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...options.headers,
+    },
+  });
+  return res;
+}
