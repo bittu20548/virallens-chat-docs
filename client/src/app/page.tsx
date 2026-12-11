@@ -1,6 +1,6 @@
 'use client'; import { useState, useEffect } from 'react'; import { api, uploadFile } from '../lib/api';
 export default function Home() {
-  const [email, setEmail] = useState('demo@virallens.test'); const [pw, setPw] = useState('Demo1234!');
+  const [email, setEmail] = useState(''); const [pw, setPw] = useState('');
   const [authed, setAuthed] = useState(false); const [docs, setDocs] = useState<any[]>([]);
   const [q, setQ] = useState(''); const [ans, setAns] = useState<any>(null); const [file, setFile] = useState<File | null>(null); const [err, setErr] = useState('');
   const load = async () => { try { setDocs((await api('/api/documents')).documents); } catch {} };
