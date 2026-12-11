@@ -15,7 +15,9 @@ export async function api(path: string, options: any = {}) {
       ...options.headers,
     },
   });
-  return res;
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error((data as any).error || (data as any).message || "Request failed");
+  return data as any;
 }
 
 // Auth
@@ -27,7 +29,7 @@ export async function login(email: string, password: string) {
 }
 export const register = signup;
 
-// Upload - THIS WAS MISSING, THIS FIXES BUILD
+// Upload
 export async function uploadFile(file: File) {
   const token = getToken();
   const form = new FormData();
@@ -37,9 +39,10 @@ export async function uploadFile(file: File) {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
     body: form,
   });
-  return res;
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error((data as any).error || "Upload failed");
+  return data as any;
 }
-// Alias if page.tsx uses 'upload' name
 export const upload = uploadFile;
 
 // Documents
