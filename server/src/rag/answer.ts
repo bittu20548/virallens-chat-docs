@@ -19,10 +19,12 @@ export async function answerWithContext(question: string, chunks: any[]) {
   const expanded = expandSyn(orig);
   // Flatten sentences in document order
   const all: any[] = [];
-  for (const c of chunks) { for (const s of sentences(sanitize(c.content))) { all.push({s, chunk:c, low:s.toLowerCase()}); } }
+  for (const c of chunks) { let lastHeading=''; for (const s of sentences(sanitize(c.content))) { if(isHeading(s)) lastHeading=s; all.push({s, chunk:c, low:s.toLowerCase(), heading:lastHeading}); } }
   const scoreOf = (low:string)=>{
     let o=0,e=0;
     orig.forEach(t=>{ if(low.includes(t)) o++; });
+    // exact phrase bonus: 'ai tools' together >> 'ai' + 'tools' apart
+    if (orig.length>1 && low.includes(orig.join(' '))) o+=2;
     expanded.forEach(t=>{ if(t && !orig.includes(t) && low.includes(t)) e++; });
     return {o,e,score:o*3+e};
   };
@@ -45,10 +47,31 @@ export async function answerWithContext(question: string, chunks: any[]) {
     }
   }
   if (!picked.length) {
-    // Normal case: top scored sentences, in document order, max 3, no duplicates
-    const top = matched.slice(0,5).sort((a,b)=> all.indexOf(a)-all.indexOf(b));
-    const seen=new Set<string>();
-    for (const a of top){ const k=a.s.slice(0,80).toLowerCase(); if(seen.has(k)) continue; seen.add(k); picked.push(a); if(picked.length>=3) break; }
+    // Normal case: take BEST match only, expand with neighbours in same chunk for context
+    // Old code took 5 scattered fragments -> incoherent / inaccurate answer
+    const bestIdx = all.indexOf(best);
+    const win: any[] = [];
+    for (let i=Math.max(0,bestIdx-2); i<=Math.min(all.length-1,bestIdx+2); i++){
+      const a=all[i];
+      if (a.chunk.chunk_id!==best.chunk.chunk_id) continue;
+      if (isHeading(a.s) && a.s!==best.s) continue; // heading added separately below
+      win.push(a);
+    }
+    // If best is a tiny fragment (<40 chars, e.g. list item), widen window
+    if (best.s.length<40){
+      for (let i=Math.max(0,bestIdx-4); i<=Math.min(all.length-1,bestIdx+4); i++){
+        const a=all[i];
+        if (a.chunk.chunk_id!==best.chunk.chunk_id) continue;
+        if (!win.includes(a) && !isHeading(a.s)) win.push(a);
+      }
+      win.sort((a,b)=>all.indexOf(a)-all.indexOf(b));
+    }
+    // Prepend heading for context if best is under a heading
+    if (best.heading && best.heading!==best.s) picked.push({s:best.heading, chunk:best.chunk, low:best.heading.toLowerCase()});
+    picked.push(...win);
+    // Add 2nd distinct match only if it is in a DIFFERENT chunk / section
+    const second = matched.find(a=>a.chunk.chunk_id!==best.chunk.chunk_id);
+    if (second && picked.length<5) picked.push(second);
   }
   const usedChunks=[...new Map(picked.map(t=>[t.chunk.chunk_id,t.chunk])).values()];
   return { answer: picked.map(t=>t.s).join('\n'),
